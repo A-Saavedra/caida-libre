@@ -1,0 +1,23 @@
+# LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+build/
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+# Salidas de la app (los CSV finales se guardan a mano en datos/)
+app/datos_caida_libre_*.csv
+app/grafica_caida_libre_*.png
+# Sistema
+.DS_Store
