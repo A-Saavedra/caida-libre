@@ -2,6 +2,7 @@ import sys
 import time
 import csv
 from datetime import datetime
+from pathlib import Path
 import numpy as np
 import serial
 import serial.tools.list_ports
@@ -11,6 +12,9 @@ from scipy.optimize import curve_fit
 
 # Valor teórico de gravedad en Cochabamba (~2570 m s.n.m., latitud -17.39°)
 G_TEORICO_CBBA = 9.776
+
+# Carpeta de exportación: datos/ en la raíz del repo, se ejecute desde donde se ejecute
+CARPETA_DATOS = Path(__file__).resolve().parent.parent / "datos"
 
 
 def detectar_puerto_esp32():
@@ -215,8 +219,9 @@ class ExperimentoCaidaLibre:
             self.txt_estado.set_text("No hay datos para exportar.")
             return
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        csv_name = f"datos_caida_libre_{ts}.csv"
-        png_name = f"grafica_caida_libre_{ts}.png"
+        CARPETA_DATOS.mkdir(exist_ok=True)
+        csv_name = CARPETA_DATOS / f"datos_caida_libre_{ts}.csv"
+        png_name = CARPETA_DATOS / f"grafica_caida_libre_{ts}.png"
 
         with open(csv_name, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
@@ -226,7 +231,7 @@ class ExperimentoCaidaLibre:
                 writer.writerow([idx, f"{h:.4f}", f"{t:.6f}", us, f"{g_puntual:.4f}"])
 
         self.fig.savefig(png_name, dpi=300)
-        self.txt_estado.set_text(f"Exportado: {csv_name} y {png_name}")
+        self.txt_estado.set_text(f"Exportado en datos/: {csv_name.name} y {png_name.name}")
 
 
 if __name__ == "__main__":

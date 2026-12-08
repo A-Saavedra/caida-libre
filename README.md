@@ -1,23 +1,23 @@
 # Caída libre con ESP32, sensor piezoeléctrico y Python
 
-Segundo proyecto de **Física General (II-2026)**, carrera de Ingeniería Informática, **Universidad Mayor de San Simón (UMSS)**. Contiene el informe en LaTeX, el firmware del ESP32, la aplicación de adquisición y ajuste en Python, los datos y la documentación del montaje.
-
-> [!NOTE]
-> **Estado:** borrador para la muestra de avances (9/12/2026). Lo que falta en el informe está marcado en rojo como `[PENDIENTE: …]`. Defensa: 14/12/2026.
+Segundo proyecto de **Física General (II-2026)**, carrera de Ingeniería Informática, **Universidad Mayor de San Simón (UMSS)**. Contiene el informe en LaTeX, el firmware del ESP32, la aplicación de adquisición y ajuste en Python y los datos de las mediciones.
 
 ---
 
 ## Estructura del repositorio
 
 ```
-├── Caida_Libre.pdf                 # Informe compilado (borrador)
-├── main.tex                        # Informe en LaTeX (circuito CircuiTikZ y diagramas de flujo en TikZ)
-├── firmware/esp32_caida_libre/     # Firmware del ESP32 (Arduino IDE / PlatformIO)
+├── Caida_Libre.pdf                 # Informe compilado
+├── Informe-Latex/                  # Fuentes del informe
+│   ├── main.tex                    #   Informe (circuito CircuiTikZ, diagramas de flujo en TikZ y algoritmos)
+│   ├── portada.tex                 #   Carátula
+│   ├── bibliografia.bib            #   Referencias (biblatex + biber)
+│   ├── figuras/                    #   Circuito (fuente compartida + PNG recortado), fotos y gráficas
+│   └── logos/                      #   Escudo UMSS y logos FCyT
+├── firmware/esp32_caida_libre/     # Firmware del ESP32 (Arduino IDE exige la carpeta con el mismo nombre)
 ├── app/                            # Aplicación en Python: adquisición serie, gráficas, ajuste y exportación
-├── datos/                          # CSV de las mediciones finales
-├── docs/                           # Lista de materiales y checklist de pruebas en el banco
-├── figuras/                        # Circuito, fotos del montaje y gráficas
-└── logos/                          # Escudo UMSS y logo FCyT
+├── datos/                          # CSV y gráficas que exporta la app
+└── docs/guia-de-montaje.md         # Materiales, construcción y pruebas para replicar el experimento
 ```
 
 ---
@@ -40,7 +40,7 @@ Se basa en el experimento [*Queda Livre (Arduino/Python)*](https://youtu.be/DDd_
 
 ### Circuito
 
-![Circuito con TIP120](figuras/circuito-tip120.png)
+![Circuito con TIP120](Informe-Latex/figuras/circuito-tip120.png)
 
 - **Etapa de disparo:** GPIO 25 → 1 kΩ → base del **TIP120** (10 kΩ base-GND); electroimán en el colector con diodo **1N4007** en antiparalelo; fuente regulable con GND común.
 - **Sensor:** piezo con 1 MΩ en paralelo, 1 kΩ en serie y **Zener de 3.3 V** → GPIO 34.
@@ -62,19 +62,28 @@ pip install -r app/requirements.txt
 python app/caida_libre_app.py
 ```
 
-En Linux, el usuario tiene que estar en el grupo `dialout` para abrir `/dev/ttyUSB0`.
+En Linux, el usuario tiene que estar en el grupo `dialout` para abrir `/dev/ttyUSB0`. El botón *Exportar* guarda el CSV y la gráfica en `datos/`, desde donde se ejecute la app.
 
 ### Informe
 
 ```bash
+cd Informe-Latex
 latexmk -pdf main.tex
 ```
 
-Requiere `circuitikz`, `siunitx` y `listings`. También compila en Overleaf.
+La figura del circuito del README se regenera, recortada al contenido, con:
 
-### Pruebas del montaje
+```bash
+cd Informe-Latex
+latexmk -pdf -outdir=build figuras/circuito-tip120.tex
+pdftoppm -png -r 200 -singlefile build/circuito-tip120.pdf figuras/circuito-tip120
+```
 
-[`docs/checklist-banco.md`](docs/checklist-banco.md): pasos para probar la electrónica, de los componentes sueltos a la primera caída. Materiales y cómo hacer el electroimán, la base y el soporte: [`docs/lista-materiales.md`](docs/lista-materiales.md).
+Requiere `circuitikz`, `siunitx`, `algorithm2e`, `authblk` y `biblatex` con `biber`. También compila en Overleaf.
+
+### Replicar el montaje
+
+[`docs/guia-de-montaje.md`](docs/guia-de-montaje.md): materiales, construcción del electroimán, la base y el soporte, y pruebas del circuito paso a paso hasta la primera caída.
 
 ---
 

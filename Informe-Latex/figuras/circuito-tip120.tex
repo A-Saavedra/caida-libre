@@ -1,0 +1,13 @@
+% Figura del circuito recortada al contenido, para el README.
+% Generar (desde Informe-Latex/):
+%   latexmk -pdf -outdir=build figuras/circuito-tip120.tex
+%   pdftoppm -png -r 200 -singlefile build/circuito-tip120.pdf figuras/circuito-tip120
+\documentclass[border=8pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{siunitx}
+\usepackage[siunitx, RPvoltages]{circuitikz}
+\begin{document}
+\input{figuras/circuito-tip120-cuerpo}
+\end{document}

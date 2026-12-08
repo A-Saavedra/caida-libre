@@ -1,0 +1,471 @@
+\documentclass[11pt,letterpaper]{article}
+
+% --- Paquetes de Idioma y Tipografía ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-noquoting]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{multicol}
+\usepackage{float}
+\usepackage{csquotes}
+\usepackage{xcolor}
+
+% --- Geometría y Márgenes ---
+\usepackage{geometry}
+\geometry{
+    letterpaper,
+    left=15mm,
+    right=15mm,
+    top=22mm,
+    bottom=22mm,
+    headheight=14pt,
+    headsep=12pt,
+    footskip=14pt
+}
+
+% --- Matemáticas y Símbolos ---
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={.}}
+
+% --- Gráficos y Tablas ---
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\graphicspath{{logos/},{figuras/}}
+
+% --- Circuitos y Diagramas de Flujo ---
+\usepackage[siunitx, RPvoltages]{circuitikz}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc}
+\tikzset{
+  inicio/.style={ellipse, draw, fill=green!12, minimum width=2.4cm, minimum height=0.7cm, align=center, font=\small},
+  proceso/.style={rectangle, draw, fill=blue!8, minimum width=3.4cm, minimum height=0.7cm, align=center, font=\small},
+  decision/.style={diamond, draw, fill=orange!15, aspect=2.2, inner sep=1pt, align=center, font=\small},
+  es/.style={trapezium, trapezium left angle=72, trapezium right angle=108, draw, fill=gray!12, minimum height=0.7cm, align=center, font=\small},
+  flecha/.style={-{Stealth[length=2.2mm]}, thick},
+}
+
+% --- Algoritmos y Listas ---
+\usepackage{enumitem}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\SetAlgorithmName{Algoritmo}{algoritmo}{Lista de algoritmos}
+\SetKwInput{KwEntrada}{Entrada}
+\SetKwInput{KwSalida}{Salida}
+
+% --- Encabezados y Pies de Página ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\scshape Proyecto de Caída Libre -- Física General}
+\fancyhead[R]{\small\scshape UMSS -- FCyT}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.0pt}
+
+% --- Hipervínculos ---
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue,
+    pdfauthor={Baltazar Bryan, Marquez Angel, Morales Álvaro, Saavedra Alex},
+    pdftitle={Determinación de la Aceleración de la Gravedad en Cochabamba mediante Caída Libre Instrumentada con ESP32}
+}
+
+% --- Bibliografía ---
+\usepackage[backend=biber]{biblatex}
+\addbibresource{bibliografia.bib}
+
+% --- Datos que se completan con las mediciones (se ven en rojo) ---
+\newcommand{\pendiente}[1]{\textcolor{red}{\textbf{[#1]}}}
+
+% --- Preámbulo de Autores ---
+\usepackage{authblk}
+\renewcommand\Authand{ y }
+\renewcommand\Authands{ y }
+
+\title{\textbf{Determinación de la Aceleración de la Gravedad en Cochabamba mediante Caída Libre Instrumentada con ESP32, Sensor Piezoeléctrico y Python}}
+
+\author[1,2]{Baltazar Rivas Bryan}
+\author[1,2]{Marquez Chambi Angel Eduardo}
+\author[1,2]{Morales Vega Álvaro}
+\author[1,2]{Saavedra Veliz Alex Cristian}
+
+\affil[1]{Departamento de Informática y Sistemas, Universidad Mayor de San Simón}
+\affil[2]{Facultad de Ciencias y Tecnología, Universidad Mayor de San Simón}
+
+\date{}
+
+\begin{document}
+
+\input{portada}
+\setcounter{page}{1}
+
+\maketitle
+
+\begin{abstract}
+Este informe documenta el diseño, la construcción y la validación de un sistema para medir el tiempo de caída libre de una esfera de acero desde alturas de \SI{0.10}{m} a \SI{0.60}{m}. Un electroimán, controlado por un microcontrolador ESP32 mediante un transistor Darlington TIP120, sostiene la esfera y la suelta; el ESP32 registra el instante de liberación y, por interrupción de hardware, el instante en que la esfera golpea una base con un sensor piezoeléctrico, con resolución de \SI{1}{\micro s}. Una aplicación en Python recibe los tiempos por el puerto serie, ajusta por mínimos cuadrados los modelos $h=\tfrac12 g t^2$ y $h=\tfrac12 g (t-t_0)^2$, donde $t_0$ es el retardo de desmagnetización del electroimán, y exporta los datos y las gráficas. Se obtuvo $g = \pendiente{valor} \pm \pendiente{incertidumbre}\ \si{m/s^2}$, con un error relativo de \pendiente{\%} respecto del valor de referencia para Cochabamba, $g_{\text{CBBA}} \approx \SI{9.776}{m/s^2}$.
+\\[0.5em]
+\textbf{Palabras Clave:} Caída libre, Aceleración de la gravedad, ESP32, Sensor piezoeléctrico, Ajuste por mínimos cuadrados, Python.
+\end{abstract}
+
+\begin{multicols}{2}
+\raggedcolumns
+
+\section{Introducción}
+
+Un cuerpo que cae cerca de la superficie terrestre, sin resistencia apreciable del aire, se mueve con aceleración constante $g$; es el ejemplo más directo de movimiento rectilíneo uniformemente variado~\cite{sears,serway}. Medir $g$ con una regla y un cronómetro manual da errores grandes, porque una caída de \SI{0.5}{m} dura apenas \SI{0.32}{s} y el tiempo de reacción humano es del mismo orden. Para los estudiantes de Ingeniería Informática, el problema se vuelve uno de instrumentación: automatizar la liberación, detectar el impacto y medir el intervalo con un microcontrolador.
+
+El experimento replica y mejora el montaje del video de referencia \emph{Queda Livre (Arduino/Python)}~\cite{video}, que mide el tiempo con un Arduino y \texttt{millis()} y obtiene $g=\SI{9.60}{m/s^2}$ (\SI{-1.8}{\percent} respecto del valor local). Nuestra versión introduce tres mejoras medibles:
+\begin{itemize}[leftmargin=1.2em]
+    \item \textbf{Resolución temporal:} \texttt{esp\_timer\_get\_time()} del ESP32 (\SI{1}{\micro s}) en lugar de \texttt{millis()} (\SI{1}{ms}), con detección del impacto por interrupción en lugar de un bucle que bloquea el programa.
+    \item \textbf{Estadística:} 5 repeticiones por altura, con promedio y desviación estándar, en lugar de una sola caída.
+    \item \textbf{Corrección del error sistemático:} ajuste del retardo magnético $t_0$ además del modelo ideal.
+\end{itemize}
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+Determinar experimentalmente la aceleración de la gravedad en Cochabamba mediante un experimento de caída libre instrumentado con un microcontrolador ESP32 y una aplicación de adquisición y ajuste en Python.
+
+\subsection{Objetivos Específicos}
+\begin{itemize}[leftmargin=1.2em]
+    \item Construir un sistema de liberación (electroimán) y de detección del impacto (sensor piezoeléctrico) controlado por un ESP32.
+    \item Medir el tiempo de caída para 6 alturas entre \SI{0.10}{m} y \SI{0.60}{m}, con 5 repeticiones por altura.
+    \item Cuantificar el retardo de desmagnetización $t_0$ del electroimán.
+    \item Comparar el valor obtenido con $g_{\text{CBBA}}\approx\SI{9.776}{m/s^2}$ y con el del experimento de referencia.
+\end{itemize}
+
+\section{Fundamento Teórico}
+
+\subsection{Caída Libre}
+Un cuerpo en caída libre se mueve con aceleración constante $g$ dirigida hacia abajo, independiente de su masa, siempre que la resistencia del aire sea despreciable~\cite{sears}. Si la esfera parte del reposo ($v_0=0$) y se toma el eje $y$ positivo hacia abajo:
+\begin{equation}
+    h = \frac{1}{2}\, g\, t^2 \label{eq:caida}
+\end{equation}
+de donde
+\begin{equation}
+    t = \sqrt{\frac{2h}{g}}, \qquad g = \frac{2h}{t^2}. \label{eq:despeje}
+\end{equation}
+
+\subsection{Retardo de Liberación y Linealización}
+Al cortar la corriente, el campo del electroimán no desaparece en el acto: la corriente de la bobina decae a través del diodo de protección y el núcleo conserva algo de magnetización. La esfera empieza a caer un tiempo $t_0$ después del instante que registra el ESP32, de modo que el tiempo medido es $t = t_{\text{caída}} + t_0$ y
+\begin{equation}
+    h = \frac{1}{2}\, g\, (t - t_0)^2 . \label{eq:corregido}
+\end{equation}
+Despejando, la relación se vuelve lineal:
+\begin{equation}
+    \sqrt{2h} = \sqrt{g}\; t - \sqrt{g}\; t_0 , \label{eq:lineal}
+\end{equation}
+así que una recta de $\sqrt{2h}$ frente a $t$ tiene pendiente $\sqrt{g}$ y corta al eje $t$ en $t_0$. La aplicación ajusta directamente la ecuación~\eqref{eq:corregido} por mínimos cuadrados no lineales (Algoritmo~\ref{alg:app}).
+
+\subsection{Resistencia del Aire}
+Para una esfera de acero de unos \SI{20}{mm} de diámetro (masa $\approx\SI{33}{g}$), que llega al piezo a unos \SI{3.4}{m/s} desde \SI{0.60}{m}, la fuerza de arrastre
+\begin{equation}
+    F_D=\tfrac12\rho\, C_D\, A\, v^2
+\end{equation}
+(con $\rho\approx\SI{0.95}{kg/m^3}$ a la altura de Cochabamba y $C_D\approx0.47$) es del orden de \SI{0.8}{mN}, menos del \SI{0.3}{\percent} del peso. Por eso se desprecia. \pendiente{actualizar con el diámetro y la masa reales de la esfera}
+
+\subsection{Electroimán}
+Una bobina de $N$ vueltas en una longitud $\ell$, con núcleo de hierro de permeabilidad $\mu$, produce en su interior un campo aproximado
+\begin{equation}
+    B \approx \mu\, n\, I, \qquad n = \frac{N}{\ell},
+\end{equation}
+que magnetiza el núcleo y atrae la esfera de acero~\cite{serway}. Al apagar la bobina, la corriente no puede anularse de golpe: la inductancia genera una tensión
+\begin{equation}
+    V = -L\,\frac{dI}{dt}
+\end{equation}
+que destruiría el transistor si no existiera el diodo de protección (\emph{flyback}) 1N4007~\cite{1n4007}.
+
+\subsection{Sensor Piezoeléctrico}
+Un material piezoeléctrico genera una tensión eléctrica cuando se deforma. El golpe de la esfera sobre la base produce un pulso de tensión en el disco piezoeléctrico, que el ESP32 detecta como un flanco de subida en una entrada digital. Un diodo Zener de \SI{3.3}{V} limita el pulso para proteger la entrada del microcontrolador~\cite{esp32}.
+
+\section{Materiales y Montaje}
+
+\begin{table}[H]
+    \centering
+    \caption{Materiales utilizados.}
+    \label{tab:materiales}
+    \footnotesize
+    \begin{tabular}{p{3.3cm} c p{3.5cm}}
+        \toprule
+        \textbf{Componente} & \textbf{Cant.} & \textbf{Función} \\
+        \midrule
+        ESP32 DevKit + cable USB & 1 & Control y medición del tiempo \\
+        Transistor Darlington TIP120 & 1 & Enciende y apaga el electroimán \\
+        Diodo 1N4007 & 1 & Protección contra el pico inductivo \\
+        Diodo Zener \SI{3.3}{V} & 1 & Protección del GPIO 34 \\
+        Resistencias \SI{1}{k\ohm}, \SI{10}{k\ohm}, \SI{1}{M\ohm} & 4 & Base, \emph{pull-down} y descarga del piezo \\
+        Disco piezoeléctrico \SI{20}{mm} & 1 & Sensor de impacto \\
+        Electroimán \pendiente{tipo} & 1 & Sostiene y suelta la esfera \\
+        Esfera de acero \pendiente{diámetro} & 2 & Cuerpo en caída libre \\
+        Soporte universal & 1 & Estructura de altura regulable \\
+        Base con patas de goma & 1 & Soporte aislado del piezo \\
+        Fuente regulable & 1 & Alimenta el electroimán \\
+        Protoboard, cables, cinta métrica & -- & Montaje y medición de $h$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Circuito}
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\input{figuras/circuito-tip120-cuerpo}%
+}
+\caption{Esquemático del sistema: (a) control del electroimán con un TIP120 y diodo \emph{flyback}; (b) sensor piezoeléctrico con recorte de sobretensión mediante un Zener de \SI{3.3}{V}. La tierra de la fuente y la del ESP32 son comunes.}
+\label{fig:circuito}
+\end{figure}
+
+\textbf{Etapa de disparo.} El GPIO 25 entrega \SI{3.3}{V} a la base del TIP120 a través de \SI{1}{k\ohm}, lo que da una corriente de base de
+\begin{equation}
+    I_B\approx\frac{3.3-1.4}{1000}\approx\SI{1.9}{mA}.
+\end{equation}
+Con la ganancia de un Darlington (del orden de 1000~\cite{tip120}) basta para saturar el transistor con más de \SI{1}{A} en el colector, algo que un GPIO (unos \SIrange{20}{40}{mA}) no podría dar directamente. La resistencia de \SI{10}{k\ohm} entre la base y tierra mantiene el transistor apagado mientras arranca el ESP32.
+
+\textbf{Etapa de detección.} La resistencia de \SI{1}{M\ohm} descarga el piezo y fija la entrada a \SI{0}{V} en reposo (el GPIO 34 no tiene resistencias internas de \emph{pull-up} ni \emph{pull-down}); la de \SI{1}{k\ohm} limita la corriente hacia el Zener.
+
+\subsection{Montaje}
+\pendiente{foto del montaje: soporte, electroimán, base con el piezo y cinta métrica}
+
+La altura $h$ se mide desde la parte inferior de la esfera, sujeta al electroimán, hasta la superficie de la base, con precisión de $\pm\SI{1}{mm}$. La verticalidad se comprueba con una plomada para que la esfera caiga sobre el centro de la base.
+
+\section{Procedimiento y Lógica de Implementación}
+
+El sistema tiene dos programas que se comunican por el puerto serie a \SI{115200}{baudios}: el firmware del ESP32, que controla el electroimán y mide el tiempo, y la aplicación en Python, que registra las mediciones, ajusta los modelos y exporta los resultados.
+
+\subsection{Firmware del ESP32}
+El firmware responde a dos órdenes: \texttt{H} energiza el electroimán y \texttt{D} lo apaga, guarda el instante de liberación con \texttt{esp\_timer\_get\_time()} y espera el impacto. El impacto se captura en una rutina de interrupción sobre el flanco de subida del GPIO 34, así que el programa no se bloquea esperando. Si en \SI{2.5}{s} no hay impacto, informa \texttt{ERROR:TIMEOUT} y vuelve a energizar el imán. Cada medición se envía como la trama \texttt{DATA,<µs>,<s>} (Figura~\ref{fig:flujo_firmware} y Algoritmo~\ref{alg:firmware}).
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[node distance=0.55cm]
+\node[inicio]  (ini)  {Inicio};
+\node[proceso, below=of ini]  (conf) {Configurar pines, serie e\\interrupción en GPIO 34};
+\node[proceso, below=of conf] (hold) {Encender electroimán\\(GPIO 25 = HIGH)};
+\node[decision, below=of hold] (cmd) {¿Orden \texttt{D}\\o botón?};
+\node[proceso, below=of cmd]  (drop) {$t_i \leftarrow$ \texttt{esp\_timer}\\Apagar electroimán};
+\node[decision, below=of drop] (imp) {¿Interrupción\\del piezo?};
+\node[proceso, below=of imp]  (calc) {$\Delta t = t_f - t_i$\\Enviar \texttt{DATA,µs,s}};
+\node[decision, right=1.2cm of imp] (to) {¿$> \SI{2.5}{s}$?};
+\node[proceso, below=of to] (err) {Enviar\\\texttt{ERROR:TIMEOUT}};
+\coordinate (m1) at ($(hold.south)!0.5!(cmd.north)$);
+\coordinate (m2) at ($(drop.south)!0.5!(imp.north)$);
+\draw[flecha] (ini) -- (conf);
+\draw[flecha] (conf) -- (hold);
+\draw[flecha] (hold) -- (cmd);
+\draw[flecha] (cmd) -- node[right]{sí} (drop);
+\draw[flecha] (cmd.east) -- node[above]{no} ++(0.7,0) |- (m1);
+\draw[flecha] (drop) -- (imp);
+\draw[flecha] (imp) -- node[right]{sí} (calc);
+\draw[flecha] (imp) -- node[above]{no} (to);
+\draw[flecha] (to.north) -- node[right]{no} ++(0,0.3) |- (m2);
+\draw[flecha] (to) -- node[right]{sí} (err);
+\draw[flecha] (err.east) -- ++(0.5,0) |- (hold.east);
+\draw[flecha] (calc.west) -- ++(-2.6,0) |- node[pos=0.25, left]{espera \SI{0.8}{s}} (hold.west);
+\end{tikzpicture}%
+}
+\caption{Diagrama de flujo del firmware del ESP32.}
+\label{fig:flujo_firmware}
+\end{figure}
+
+\subsection{Aplicación en Python}
+La aplicación usa \texttt{pyserial} para comunicarse con el ESP32, \texttt{matplotlib} para la interfaz y las gráficas y \texttt{scipy.optimize.curve\_fit} para los ajustes. El usuario escribe la altura, pulsa \emph{Soltar esfera} y la aplicación grafica $t(h)$ y $h(t)$, ajusta el modelo ideal y, desde 3 alturas distintas, el corregido; al final exporta un CSV y un PNG (Figura~\ref{fig:flujo_app} y Algoritmo~\ref{alg:app}).
+
+\begin{figure}[H]
+\centering
+\resizebox{0.92\linewidth}{!}{%
+\begin{tikzpicture}[node distance=0.55cm]
+\node[inicio] (ini) {Inicio};
+\node[proceso, below=of ini] (con) {Detectar puerto del ESP32\\y abrir la conexión serie};
+\node[es, below=of con] (alt) {Ingresar altura $h$};
+\node[proceso, below=of alt] (env) {Enviar \texttt{D}};
+\node[decision, below=of env] (lee) {¿Llega\\\texttt{DATA}?};
+\node[proceso, below=of lee] (sav) {Guardar $(h, t)$\\Actualizar gráficas};
+\node[decision, below=of sav] (n3) {¿$\geq 3$ alturas\\distintas?};
+\node[proceso, below=of n3] (fit) {Ajustar $h=\tfrac12 g(t-t_0)^2$\\Mostrar $g$, $t_0$ y error};
+\node[es, below=of fit] (exp) {Exportar CSV + PNG};
+\node[proceso, right=1.4cm of lee] (to) {Mostrar\\\emph{timeout}};
+\node[proceso, right=1.4cm of n3] (id) {Ajustar solo\\$h=\tfrac12 g t^2$};
+\draw[flecha] (ini) -- (con);
+\draw[flecha] (con) -- (alt);
+\draw[flecha] (alt) -- (env);
+\draw[flecha] (env) -- (lee);
+\draw[flecha] (lee) -- node[right]{sí} (sav);
+\draw[flecha] (lee) -- node[above]{no} (to);
+\draw[flecha] (to) |- (alt);
+\draw[flecha] (sav) -- (n3);
+\draw[flecha] (n3) -- node[right]{sí} (fit);
+\draw[flecha] (n3) -- node[above]{no} (id);
+\draw[flecha] (id.east) -- ++(0.4,0) |- (alt.east);
+\draw[flecha] (fit) -- (exp);
+\draw[flecha] (fit.west) -- ++(-1.2,0) |- node[pos=0.25,left]{otra caída} (alt.west);
+\end{tikzpicture}%
+}
+\caption{Diagrama de flujo de la aplicación en Python.}
+\label{fig:flujo_app}
+\end{figure}
+
+\subsection{Algoritmos}
+Los diagramas de flujo de las Figuras~\ref{fig:flujo_firmware} y~\ref{fig:flujo_app} se detallan en los Algoritmos~\ref{alg:firmware} y~\ref{alg:app}. En el firmware, la rutina de interrupción solo guarda el instante del impacto; el cálculo de $\Delta t$ y el envío por el puerto serie se hacen en el bucle principal, para que la interrupción dure lo mínimo.
+
+\begin{algorithm}[H]
+\SetAlgoLined
+\DontPrintSemicolon
+\small
+\tcp{1. Inicialización}
+Configurar GPIO 25 (salida), GPIO 34 (entrada) y serie a 115200 baudios\;
+Asociar \texttt{isr\_piezo} al flanco de subida del GPIO 34\;
+Encender electroimán; enviar \texttt{STATUS:HOLDING}\;
+\tcp{2. Bucle principal}
+\While{verdadero}{
+    \uIf{llega \texttt{H}}{Encender electroimán\;}
+    \ElseIf{llega \texttt{D} o se pulsa el botón}{
+        $\textit{impacto} \leftarrow$ falso; $\textit{activa} \leftarrow$ verdadero\;
+        $t_i \leftarrow$ \texttt{esp\_timer\_get\_time()}\;
+        Apagar electroimán; enviar \texttt{STATUS:DROPPING}\;
+    }
+    \uIf{\textit{impacto}}{
+        $\Delta t \leftarrow t_f - t_i$ \tcp*{en µs}
+        Enviar \texttt{DATA,}$\Delta t$\texttt{,}$\Delta t/10^6$\;
+        $\textit{activa} \leftarrow$ falso; esperar \SI{0.8}{s}; encender electroimán\;
+    }
+    \ElseIf{\textit{activa} \textbf{y} $\texttt{esp\_timer\_get\_time()} - t_i > 2.5\times10^6$}{
+        Enviar \texttt{ERROR:TIMEOUT}\;
+        $\textit{activa} \leftarrow$ falso; encender electroimán\;
+    }
+}
+\tcp{3. Rutina de interrupción}
+\SetKwProg{Fn}{Rutina}{:}{}
+\Fn{\texttt{isr\_piezo}}{
+    \If{\textit{activa} \textbf{y no} \textit{impacto}}{
+        $t_f \leftarrow$ \texttt{esp\_timer\_get\_time()}; $\textit{impacto} \leftarrow$ verdadero\;
+    }
+}
+\caption{Medición del tiempo de caída en el ESP32.}
+\label{alg:firmware}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\SetAlgoLined
+\DontPrintSemicolon
+\small
+\KwEntrada{pares $(h_k, t_k)$ recibidos del ESP32}
+\KwSalida{$g$, $t_0$, error relativo, CSV y PNG}
+Buscar el puerto del ESP32 y abrir la conexión serie\;
+\While{la ventana esté abierta}{
+    Leer una línea del puerto serie\;
+    \uIf{empieza con \texttt{DATA}}{
+        Agregar $(h, t)$ a la tabla de mediciones\;
+        Graficar $t(h)$ y $h(t)$\;
+        $g_{\text{ideal}} \leftarrow \arg\min_g \sum_k \left(h_k - \tfrac12 g t_k^2\right)^2$\;
+        \If{hay al menos 3 alturas distintas}{
+            $(g, t_0) \leftarrow \arg\min_{g,\,t_0} \sum_k \left(h_k - \tfrac12 g (t_k-t_0)^2\right)^2$\;
+            \tcp{$g\in[5,15]$, $t_0\in[0,\SI{50}{ms}]$}
+        }
+        $e \leftarrow \dfrac{g - g_{\text{CBBA}}}{g_{\text{CBBA}}}\times 100$\;
+        Mostrar $g$, $t_0$ y $e$ en la interfaz\;
+    }
+    \ElseIf{empieza con \texttt{ERROR:TIMEOUT}}{
+        Avisar que no se detectó el impacto\;
+    }
+}
+Exportar la tabla (CSV) y las gráficas (PNG)\;
+\caption{Adquisición y ajuste en la aplicación de Python.}
+\label{alg:app}
+\end{algorithm}
+
+\textit{El código fuente del firmware del ESP32 y de la aplicación en Python, los archivos del informe en \LaTeX{} y los datos de las mediciones se encuentran alojados en el repositorio público de GitHub:}
+
+\begin{center}
+    \url{https://github.com/A-Saavedra/caida-libre}
+\end{center}
+
+\end{multicols}
+
+\section{Análisis de Resultados}
+
+\subsection{Valores Esperados}
+Con $g_{\text{CBBA}}=\SI{9.776}{m/s^2}$ y la ecuación~\eqref{eq:despeje}, sin retardo, se esperan los tiempos de la Tabla~\ref{tab:esperados}; sirven para detectar mediciones erróneas.
+
+\begin{table}[H]
+    \centering
+    \caption{Tiempos de caída esperados para $g=\SI{9.776}{m/s^2}$.}
+    \label{tab:esperados}
+    \begin{tabular}{lcccccc}
+        \toprule
+        $h$ [m] & 0.10 & 0.20 & 0.30 & 0.40 & 0.50 & 0.60 \\
+        \midrule
+        $t$ [s] & 0.1430 & 0.2023 & 0.2477 & 0.2861 & 0.3198 & 0.3504 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Mediciones}
+\pendiente{tabla con las 30 caídas del CSV final: 6 alturas $\times$ 5 repeticiones}
+
+\begin{table}[H]
+    \centering
+    \caption{Promedio y desviación estándar del tiempo por altura.}
+    \label{tab:mediciones}
+    \begin{tabular}{ccccc}
+        \toprule
+        $h$ [m] & $\bar t$ [s] & $\sigma_t$ [ms] & $g_{\text{puntual}}=2h/\bar t^{\,2}$ [m/s$^2$] & Error [\%] \\
+        \midrule
+        0.10 & -- & -- & -- & -- \\
+        0.20 & -- & -- & -- & -- \\
+        0.30 & -- & -- & -- & -- \\
+        0.40 & -- & -- & -- & -- \\
+        0.50 & -- & -- & -- & -- \\
+        0.60 & -- & -- & -- & -- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Gráficas y Ajustes}
+\pendiente{gráficas $t(h)$ y $h(t)$ exportadas por la aplicación}
+
+\begin{table}[H]
+    \centering
+    \caption{Resultados de los ajustes: modelo ideal, modelo corregido y experimento de referencia.}
+    \label{tab:ajustes}
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{Modelo} & $g$ [m/s$^2$] & $t_0$ [ms] & \textbf{Error vs.\ $g_{\text{CBBA}}$ (\%)} \\
+        \midrule
+        Ideal, $h=\tfrac12 g t^2$ & -- & -- & -- \\
+        Corregido, $h=\tfrac12 g (t-t_0)^2$ & -- & -- & -- \\
+        Video de referencia~\cite{video} & 9.60 & -- & $-1.8$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{multicols}{2}
+\raggedcolumns
+
+\subsection{Análisis de Errores}
+\begin{itemize}[leftmargin=1.2em]
+    \item \textbf{Retardo magnético $t_0$ (sistemático):} alarga todos los tiempos medidos y hace que el modelo ideal subestime $g$. El modelo corregido lo estima y lo elimina. \pendiente{valor de $t_0$ medido}
+    \item \textbf{Medición de la altura:} un error de $\pm\SI{1}{mm}$ en $h=\SI{0.10}{m}$ produce un error relativo de \SI{1}{\percent} en $g$; en $h=\SI{0.60}{m}$, solo de \SI{0.17}{\percent}. Por eso pesan más las alturas grandes.
+    \item \textbf{Detección del impacto:} el pulso del piezo tarda en superar el umbral de la entrada digital y la placa puede rebotar; la dispersión $\sigma_t$ lo refleja.
+    \item \textbf{Resolución temporal:} \SI{1}{\micro s}, despreciable frente a los demás errores (con \texttt{millis()} sería \SI{1}{ms}, un \SI{0.7}{\percent} en la caída más corta).
+\end{itemize}
+\pendiente{propagación de errores y comparación con el video de referencia}
+
+\section{Conclusiones}
+\pendiente{conclusiones con los resultados reales}
+
+\section{Referencias}
+
+\printbibliography[heading=none]
+
+\end{multicols}
+
+\end{document}
